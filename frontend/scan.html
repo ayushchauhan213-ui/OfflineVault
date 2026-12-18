@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineVault – Scan / Upload QR Payload</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="/css/styles.css" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebarContainer"></div>
+    <main class="main-content">
+      <h4 class="fw-bold mb-3">Scan or Import Signed Offline Payload</h4>
+
+      <div id="msg" class="alert d-none small py-2 mb-3" style="max-width:620px;"></div>
+
+      <div class="card-clean mb-4" style="max-width:620px;">
+        <h6 class="fw-bold mb-2">1. Live Camera QR Scanner</h6>
+        <p class="small text-muted">
+          Camera start karke doosre screen/device ka Signed Offline QR code scan karein.
+        </p>
+
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" id="startCamBtn" class="btn btn-primary btn-sm">Start Camera</button>
+          <button type="button" id="stopCamBtn" class="btn btn-outline-secondary btn-sm" disabled>Stop Camera</button>
+        </div>
+
+        <div id="qrReader" style="width:100%; max-width:420px;" class="mb-2"></div>
+        <div id="camStatus" class="small text-muted">Camera band hai.</div>
+      </div>
+
+      <div class="card-clean mb-4" style="max-width:620px;">
+        <h6 class="fw-bold mb-2">2. Upload QR Photo (Gallery / File)</h6>
+        <p class="small text-muted">
+          Signed Offline QR code ka screenshot ya image file select karein — app automatic scan karke offline queue mein save kar degi.
+        </p>
+        <input type="file" id="qrFileInput" accept="image/*" class="form-control form-control-sm mb-2" />
+        <div id="fileReaderHidden" style="display:none;"></div>
+        <div id="fileStatus" class="small text-muted">Koi photo select nahi ki gayi hai.</div>
+      </div>
+
+      <div class="card-clean" style="max-width:620px;">
+        <h6 class="fw-bold mb-2">3. Manual JSON Paste (Fallback)</h6>
+        <p class="small text-muted">
+          Exported signed offline QR payload JSON yahan paste karein.
+        </p>
+        <textarea id="importBox" class="form-control mb-3" rows="5" placeholder='{"txUid":"...","payloadString":"...","signatureB64":"..."}'></textarea>
+        <button id="importBtn" class="btn btn-outline-primary btn-sm">Save to Offline Queue</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="/js/db.js"></script>
+  <script src="/js/crypto.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    renderSidebar('scan.html');
+    ensureAuthAndKeys();
+
+    let html5QrCode = null;
+    let isScanning = false;
+    let lastHandledText = '';
+
+    const startCamBtn = document.getElementById('startCamBtn');
+    const stopCamBtn = document.getElementById('stopCamBtn');
+    const camStatus = document.getElementById('camStatus');
+    const qrFileInput = document.getElementById('qrFileInput');
+    const fileStatus = document.getElementById('fileStatus');
+
+    function showMsg(text, isOk) {
+      const msg = document.getElementById('msg');
+      msg.className = `alert small py-2 mb-3 ${isOk ? 'alert-success' : 'alert-danger'}`;
+      msg.textContent = text;
+    }
+
+    async function savePayloadToQueue(rawText) {
+      const trimmed = (rawText || '').trim();
+      if (!trimmed) {
+        throw new Error('Payload khali hai.');
+      }
+      if (!trimmed.startsWith('{')) {
+        throw new Error(`Ye QR ek plain text/address ("${trimmed.slice(0, 40)}") hai, Signed Offline QR JSON nahi. Send page se "Create Signed Offline QR" banayein.`);
+      }
+
+      const obj = JSON.parse(trimmed);
+      if (!obj.txUid || !obj.payloadString || !obj.signatureB64) {
+        throw new Error('QR payload mein txUid, payloadString, ya signatureB64 missing hai.');
+      }
+
+      const parsed = JSON.parse(obj.payloadString);
+      await OfflineDB.saveTx({
+        ...obj,
+        amount: parsed.amount,
+        senderAddress: parsed.senderAddress,
+        receiverAddress: parsed.receiverAddress,
+        note: parsed.note || '',
+        status: 'RECEIVED_UNVERIFIED',
+        createdAt: new Date().toISOString()
+      });
+
+      showMsg(
+        `Saved ${obj.txUid} (${Number(parsed.amount).toFixed(2)} DEMO) to IndexedDB as RECEIVED_UNVERIFIED. Sync karne ke liye Offline Queue page par jayein.`,
+        true
+      );
+    }
+
+    async function stopCamera() {
+      if (html5QrCode && isScanning) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (e) {
+          console.error('Stop camera error:', e);
+        }
+      }
+      isScanning = false;
+      startCamBtn.disabled = false;
+      stopCamBtn.disabled = true;
+      camStatus.textContent = 'Camera band ho gaya.';
+    }
+
+    startCamBtn.addEventListener('click', async () => {
+      if (isScanning) return;
+      if (typeof Html5Qrcode === 'undefined') {
+        return showMsg('QR scanner library load nahi hui. Internet check karein ya niche JSON paste karein.', false);
+      }
+
+      try {
+        html5QrCode = new Html5Qrcode('qrReader');
+        camStatus.textContent = 'Camera permission maang raha hai...';
+
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            if (decodedText === lastHandledText) return;
+            lastHandledText = decodedText;
+            document.getElementById('importBox').value = decodedText;
+
+            try {
+              await savePayloadToQueue(decodedText);
+              await stopCamera();
+            } catch (err) {
+              showMsg('QR scan hua par payload invalid hai: ' + err.message, false);
+            }
+          },
+          () => {}
+        );
+
+        isScanning = true;
+        startCamBtn.disabled = true;
+        stopCamBtn.disabled = false;
+        camStatus.textContent = 'Camera active — QR code frame ke saamne laayein.';
+      } catch (err) {
+        camStatus.textContent = 'Camera start nahi ho paya.';
+        showMsg('Camera error: ' + err.message, false);
+      }
+    });
+
+    stopCamBtn.addEventListener('click', stopCamera);
+
+    qrFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (typeof Html5Qrcode === 'undefined') {
+        return showMsg('QR scanner library load nahi hui. Internet check karein.', false);
+      }
+
+      fileStatus.textContent = 'Photo scan ho rahi hai...';
+      try {
+        if (isScanning) await stopCamera();
+        const fileScanner = new Html5Qrcode('fileReaderHidden');
+        const decodedText = await fileScanner.scanFile(file, false);
+        document.getElementById('importBox').value = decodedText;
+        await savePayloadToQueue(decodedText);
+        fileStatus.textContent = `Scanned successfully: ${file.name}`;
+      } catch (err) {
+        fileStatus.textContent = 'Photo se QR read nahi ho paya.';
+        showMsg('Photo scan error: ' + err.message, false);
+      } finally {
+        qrFileInput.value = '';
+      }
+    });
+
+    document.getElementById('importBtn').addEventListener('click', async () => {
+      try {
+        await savePayloadToQueue(document.getElementById('importBox').value);
+      } catch (err) {
+        showMsg('Invalid payload JSON: ' + err.message, false);
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (isScanning) stopCamera();
+    });
+  </script>
+</body>
+</html>

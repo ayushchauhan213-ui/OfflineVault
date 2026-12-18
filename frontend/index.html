@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineVault – Credit Wallet & Offline QR Demo</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="/css/styles.css" rel="stylesheet" />
+</head>
+<body>
+  <div class="container py-5" style="max-width: 580px;">
+    <div class="text-center mb-4">
+      <span class="badge rounded-pill text-bg-dark border border-secondary px-3 py-1 mb-2">
+        Offline Credit • Signed QR • 7-Day Due Window
+      </span>
+      <h2 class="fw-bold mb-1">OfflineVault</h2>
+      <p class="text-muted small mb-0">
+        1000 DEMO Credit Limit • Offline QR Transfer • Identity-Linked Wallet Simulation
+      </p>
+    </div>
+
+    <div id="alertBox" class="alert d-none small py-2"></div>
+
+    <div class="card-clean">
+      <ul class="nav nav-pills nav-fill mb-4" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active" id="tabLogin" type="button">Login</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" id="tabRegister" type="button">Create Account</button>
+        </li>
+      </ul>
+
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Username ID or Email <span class="text-danger">*</span></label>
+          <input type="text" id="loginIdentifier" class="form-control" required placeholder="e.g. aarav_01 or user@example.com" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Password <span class="text-danger">*</span></label>
+          <input type="password" id="loginPassword" class="form-control" required placeholder="••••••••" />
+        </div>
+
+        <hr class="my-3 border-secondary" />
+        <div class="small text-muted mb-2 fw-semibold">Identity & Account Details (Optional Verification on Login)</div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Aadhaar Number <span class="text-muted">(12 digits)</span></label>
+          <input type="text" id="loginAadhaar" class="form-control" maxlength="12" pattern="\d{12}" placeholder="12-digit Aadhaar number" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Account Number</label>
+          <input type="text" id="loginAccount" class="form-control" placeholder="Bank / Wallet Account Number" />
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">PAN Number <span class="text-muted">(Optional)</span></label>
+            <input type="text" id="loginPan" class="form-control" maxlength="10" style="text-transform:uppercase;" placeholder="ABCDE1234F" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Passport Number <span class="text-muted">(Optional)</span></label>
+            <input type="text" id="loginPassport" class="form-control" maxlength="12" style="text-transform:uppercase;" placeholder="e.g. P1234567" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Login to Wallet</button>
+      </form>
+
+      <form id="registerForm" class="d-none">
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+            <input type="text" id="regName" class="form-control" required placeholder="Aarav Sharma" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Username ID <span class="text-danger">*</span></label>
+            <input type="text" id="regUsername" class="form-control" required pattern="[a-zA-Z0-9_.-]{3,40}" placeholder="e.g. aarav_sharma01" />
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Email <span class="text-danger">*</span></label>
+            <input type="email" id="regEmail" class="form-control" required placeholder="aarav@example.com" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Password (min 6) <span class="text-danger">*</span></label>
+            <input type="password" id="regPassword" class="form-control" required minlength="6" placeholder="••••••••" />
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Aadhaar Number <span class="text-danger">*</span></label>
+          <input type="text" id="regAadhaar" class="form-control" required maxlength="12" pattern="\d{12}" placeholder="Enter 12-digit Aadhaar number" />
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Account Number <span class="text-danger">*</span></label>
+          <input type="text" id="regAccount" class="form-control" required minlength="6" maxlength="34" placeholder="Enter Account Number" />
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">PAN Card Number <span class="text-muted">(Optional)</span></label>
+            <input type="text" id="regPan" class="form-control" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]{1}" style="text-transform:uppercase;" placeholder="Optional (ABCDE1234F)" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold">Passport Number <span class="text-muted">(Optional)</span></label>
+            <input type="text" id="regPassport" class="form-control" maxlength="12" pattern="[A-Za-z0-9]{6,12}" style="text-transform:uppercase;" placeholder="Optional (e.g. P1234567)" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">Create Account (Get 1000 Credit Limit)</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/db.js"></script>
+  <script src="/js/crypto.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const alertBox = document.getElementById('alertBox');
+
+    function showAlert(msg, type = 'danger') {
+      alertBox.className = `alert alert-${type} small py-2`;
+      alertBox.textContent = msg;
+    }
+
+    tabLogin.addEventListener('click', () => {
+      tabLogin.classList.add('active');
+      tabRegister.classList.remove('active');
+      loginForm.classList.remove('d-none');
+      registerForm.classList.add('d-none');
+    });
+
+    tabRegister.addEventListener('click', () => {
+      tabRegister.classList.add('active');
+      tabLogin.classList.remove('active');
+      registerForm.classList.remove('d-none');
+      loginForm.classList.add('d-none');
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { publicJwk } = await OfflineCrypto.ensureKeyPair();
+        const data = await API.login({
+          identifier: document.getElementById('loginIdentifier').value,
+          password: document.getElementById('loginPassword').value,
+          aadhaarNumber: document.getElementById('loginAadhaar').value,
+          bankAccountNumber: document.getElementById('loginAccount').value,
+          panNumber: document.getElementById('loginPan').value,
+          passportNumber: document.getElementById('loginPassport').value,
+          publicKeyJwk: publicJwk
+        });
+        localStorage.setItem('offlinevault_user', JSON.stringify(data.user));
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { publicJwk } = await OfflineCrypto.ensureKeyPair();
+        const data = await API.register({
+          fullName: document.getElementById('regName').value,
+          usernameId: document.getElementById('regUsername').value,
+          email: document.getElementById('regEmail').value,
+          password: document.getElementById('regPassword').value,
+          aadhaarNumber: document.getElementById('regAadhaar').value,
+          bankAccountNumber: document.getElementById('regAccount').value,
+          panNumber: document.getElementById('regPan').value,
+          passportNumber: document.getElementById('regPassport').value,
+          publicKeyJwk: publicJwk
+        });
+        localStorage.setItem('offlinevault_user', JSON.stringify(data.user));
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        showAlert(err.message, 'danger');
+      }
+    });
+  </script>
+</body>
+</html>
